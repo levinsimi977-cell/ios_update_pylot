@@ -1,0 +1,6 @@
+{
+  "status": "OK",
+  "file_path": "Podfile",
+  "resolved_path": "/Users/user10/Downloads/integration3/ios_update_demo/runs/run_16/sandbox_env/ncp10/swift/basic_app/Podfile",
+  "content": "# Uncomment the next line to define a global platform for your project\n# platform :ios, '9.0'\n\ntarget 'basic_app' do\n  # Comment the next line if you don't want to use dynamic frameworks\n  use_frameworks!\n\npod 'AppsFlyerFramework','6.14.3'\n\nend\n"
+}

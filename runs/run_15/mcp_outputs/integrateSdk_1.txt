@@ -1,0 +1,1 @@
+[{"type": "text", "text": "❌ Missing required iOS integration parameters: isDelegate, isResponseListener, isATT, isCUID.\nFor iOS, always ask the user and pass explicit true/false values for: isResponseListener, isDelegate, isATT, and isCUID. Do not assume omitted flags are true or false.", "id": "lc_281cd2aa-f564-4b4b-aa26-0637be56da25"}]

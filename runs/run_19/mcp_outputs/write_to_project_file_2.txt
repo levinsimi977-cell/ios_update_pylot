@@ -1,0 +1,9 @@
+{
+  "status": "WRITTEN",
+  "file_path": "basic_app/AppDelegate.swift",
+  "resolved_path": "/Users/user10/Downloads/integration3/ios_update_demo/runs/run_19/sandbox_env/ncp10/swift/basic_app/basic_app/AppDelegate.swift",
+  "existed_before": true,
+  "changed": true,
+  "old_size": 2563,
+  "new_size": 3141
+}

@@ -1,0 +1,1 @@
+[{"type": "text", "text": "❌ Path rejected: no mobile project markers found at or above /Users/user10/Downloads/integration3/ios_update_demo/runs/run_17/sandbox_env/ncp10/swift/basic_app. Expected an iOS project (*.xcodeproj, *.xcworkspace, or Podfile).", "id": "lc_95e00ec6-252a-4b9f-8291-4ba201ee329e"}]

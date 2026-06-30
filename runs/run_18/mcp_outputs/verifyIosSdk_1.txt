@@ -1,0 +1,1 @@
+[{"type": "text", "text": "Please provide `projectPath` as the absolute path to the user's project root. The tool will create `ios-sdk-logs.txt` there.", "id": "lc_a671d533-4f90-435b-8a38-47d664d92bb3"}]

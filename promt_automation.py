@@ -1,19 +1,21 @@
 import os
-from langchain_core.prompts import PromptTemplate
-from langchain_core.output_parsers import StrOutputParser
+from pathlib import Path
 
-# 1. CHANGED: Import the OpenAI client instead of Google
+from dotenv import load_dotenv
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import PromptTemplate
 from langchain_openai import ChatOpenAI
+
+load_dotenv(Path(__file__).resolve().parent / ".env", override=True)
+
 
 def generate_dynamic_prompt(goal: str) -> str:
     """
     Generates an optimized technical prompt based on a raw user goal.
     Automatically uses OPENAI_API_KEY from the environment.
     """
-    # 2. CHANGED: Initialize the OpenAI model (using gpt-4o or gpt-4o-mini for speed/cost)
     llm = ChatOpenAI(model="gpt-4o", temperature=0.5)
 
-    # Fixed Meta-Prompt Template using clean Triple Quotes
     meta_prompt_template = PromptTemplate.from_template(
         """User goal: {goal}
 
@@ -22,6 +24,5 @@ The prompt should be highly technical, straight to the point, and written in Eng
 Return ONLY the generated prompt, without any conversational text or quotes."""
     )
 
-    # Generate the optimized prompt
     prompt_generator_chain = meta_prompt_template | llm | StrOutputParser()
     return prompt_generator_chain.invoke({"goal": goal})

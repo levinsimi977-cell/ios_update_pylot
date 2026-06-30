@@ -1,0 +1,32 @@
+{
+  "project_root": "/Users/user10/Downloads/integration3/ios_update_demo/runs/run_14/sandbox_env/ncp10/swift/basic_app",
+  "files": [
+    "Podfile",
+    "basic_app/ApplesViewController.swift",
+    "basic_app/BananasViewController.swift",
+    "basic_app/DLViewController.swift",
+    "basic_app/AppDelegate.swift",
+    "basic_app/ConversionDataViewController.swift",
+    "basic_app/Info.plist",
+    "basic_app/SceneDelegate.swift",
+    "basic_app/PeachesViewController.swift",
+    "basic_app.xcodeproj/project.pbxproj",
+    "basic_app.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist",
+    "basic_app.xcodeproj/project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist",
+    "Pods/Pods.xcodeproj/project.pbxproj",
+    "Pods/AppsFlyerFramework/binaries/xcframework/full/AppsFlyerLib.xcframework/Info.plist",
+    "Pods/AppsFlyerFramework/binaries/xcframework/full/AppsFlyerLib.xcframework/ios-arm64/AppsFlyerLib.framework/Info.plist",
+    "Pods/AppsFlyerFramework/binaries/xcframework/full/AppsFlyerLib.xcframework/ios-arm64_x86_64-maccatalyst/AppsFlyerLib.framework/Resources/Info.plist",
+    "Pods/AppsFlyerFramework/binaries/xcframework/full/AppsFlyerLib.xcframework/ios-arm64_x86_64-maccatalyst/AppsFlyerLib.framework/Versions/Current/Resources/Info.plist",
+    "Pods/AppsFlyerFramework/binaries/xcframework/full/AppsFlyerLib.xcframework/ios-arm64_x86_64-maccatalyst/AppsFlyerLib.framework/Versions/A/Resources/Info.plist",
+    "Pods/AppsFlyerFramework/binaries/xcframework/full/AppsFlyerLib.xcframework/ios-arm64_x86_64-simulator/AppsFlyerLib.framework/Info.plist",
+    "Pods/AppsFlyerFramework/binaries/xcframework/full/AppsFlyerLib.xcframework/macos-arm64_x86_64/AppsFlyerLib.framework/Resources/Info.plist",
+    "Pods/AppsFlyerFramework/binaries/xcframework/full/AppsFlyerLib.xcframework/macos-arm64_x86_64/AppsFlyerLib.framework/Versions/Current/Resources/Info.plist",
+    "Pods/AppsFlyerFramework/binaries/xcframework/full/AppsFlyerLib.xcframework/macos-arm64_x86_64/AppsFlyerLib.framework/Versions/A/Resources/Info.plist",
+    "Pods/AppsFlyerFramework/binaries/xcframework/full/AppsFlyerLib.xcframework/tvos-arm64_x86_64-simulator/AppsFlyerLib.framework/Info.plist",
+    "Pods/AppsFlyerFramework/binaries/xcframework/full/AppsFlyerLib.xcframework/tvos-arm64/AppsFlyerLib.framework/Info.plist",
+    "Pods/Target Support Files/Pods-basic_app/Pods-basic_app-Info.plist",
+    "Pods/Target Support Files/Pods-basic_app/Pods-basic_app-acknowledgements.plist",
+    "Pods/Target Support Files/AppsFlyerFramework/ResourceBundle-AppsFlyerLib_Privacy-AppsFlyerFramework-Info.plist"
+  ]
+}

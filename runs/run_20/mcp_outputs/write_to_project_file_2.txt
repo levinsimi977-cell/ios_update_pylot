@@ -1,0 +1,19 @@
+{
+  "status": "WRITTEN",
+  "file_path": "Podfile",
+  "resolved_path": "/Users/user10/Downloads/integration3/ios_update_demo/runs/run_20/sandbox_env/ncp10/swift/basic_app/Podfile",
+  "existed_before": true,
+  "changed": true,
+  "old_size": 245,
+  "new_size": 247,
+  "pod_install": {
+    "status": "SUCCESS",
+    "command": [
+      "pod",
+      "install"
+    ],
+    "exit_code": 0,
+    "stdout": "Analyzing dependencies\nDownloading dependencies\nGenerating Pods project\nIntegrating client project\nPod installation complete! There is 1 dependency from the Podfile and 1 total pod installed.\n",
+    "stderr": "\n[!] Automatically assigning platform `iOS` with version `13.0` on target `basic_app` because no platform was specified. Please specify a platform for this target in your Podfile. See `https://guides.cocoapods.org/syntax/podfile.html#platform`.\n"
+  }
+}

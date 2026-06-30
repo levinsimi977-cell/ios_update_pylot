@@ -1,0 +1,7 @@
+# Requires Python >= 3.10 (langchain-mcp-adapters does not support 3.9)
+python-dotenv
+langchain-openai
+langchain-mcp-adapters
+langchain
+langgraph
+langchain-core

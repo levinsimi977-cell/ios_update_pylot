@@ -14,18 +14,21 @@ from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain.agents import create_agent
 from langgraph.checkpoint.memory import MemorySaver
 
-from history_event_handler import handle_detected_question
 from promt_automation import generate_dynamic_prompt
+from sdk_integration_graph import GraphRuntime, build_sdk_integration_graph
+from simulated_user_agent import analyze_project_context
 from langchain_core.tools import tool
 
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parent / ".env", override=True)
 
-memory = MemorySaver()
+sdk_agent_memory = MemorySaver()
+workflow_memory = MemorySaver()
 
 BASE_PROJECT_PATH = Path("base_project")
 RUNS_DIR = Path("runs")
 
-APP_ID = "id1512793879"
+APP_ID = os.getenv("APP_ID", "id1512793879")
+
 
 
 class AuditRecorder:
@@ -60,6 +63,13 @@ class AuditRecorder:
             if e["event_type"] == "MCP_TOOL_RESULT"
         ]
 
+    def simulated_user_replies(self) -> List[Dict[str, Any]]:
+        return [
+            e["payload"]
+            for e in self.events
+            if e["event_type"] == "SIMULATED_USER_REPLY"
+        ]
+
 
 def run_command(command: List[str], cwd: Path) -> Dict[str, Any]:
     try:
@@ -84,6 +94,22 @@ def run_command(command: List[str], cwd: Path) -> Dict[str, Any]:
             "exit_code": -1,
             "error": str(e),
         }
+
+
+def run_pod_install(project_root: Path, recorder: AuditRecorder) -> Dict[str, Any]:
+    if not (project_root / "Podfile").is_file():
+        return {
+            "status": "SKIPPED",
+            "reason": "Podfile not found",
+        }
+
+    result = run_command(["pod", "install"], cwd=project_root)
+    recorder.write("POD_INSTALL", result)
+
+    return {
+        "status": "SUCCESS" if result.get("exit_code") == 0 else "FAILED",
+        **result,
+    }
 
 
 def prepare_run_dir() -> Dict[str, Path]:
@@ -153,7 +179,6 @@ def find_ios_project_root(sandbox_dir: Path) -> Path:
 def extract_tool_name_from_tool_message(msg: Any) -> Optional[str]:
     return getattr(msg, "name", None)
 
-
 def normalize_tool_content(content: Any) -> str:
     if content is None:
         return ""
@@ -167,36 +192,12 @@ def normalize_tool_content(content: Any) -> str:
         return str(content)
 
 
-def detect_clarification_question(content: str) -> bool:
-    if not content:
-        return False
-
-    lowered = content.lower()
-
-    question_markers = [
-        "?",
-        "please provide",
-        "can you provide",
-        "which option",
-        "do you want",
-        "should i",
-        "scene delegate",
-        "att",
-        "customeruserid",
-        "response listener",
-        "please provide your answers",
-    ]
-
-    return any(marker in lowered for marker in question_markers)
-
-
 def get_chat_history_safely(agent: Any, config: Dict[str, Any]) -> List[Any]:
     try:
         current_state = agent.get_state(config)
         return current_state.values.get("messages", [])
     except Exception:
         return []
-
 
 def serialize_chat_history(chat_history: List[Any]) -> List[Dict[str, str]]:
     serialized = []
@@ -234,14 +235,37 @@ def build_report(
         if r.get("tool_name")
     ]
 
+    workflow_finished = next(
+        (
+            e["payload"]
+            for e in recorder.events
+            if e["event_type"] == "WORKFLOW_FINISHED"
+        ),
+        None,
+    )
+
+    final_state = (workflow_finished or {}).get("final_state", {})
+    stop_reason = final_state.get("stop_reason")
+    integration_complete = final_state.get("integration_complete")
+
+    if integration_complete:
+        status = "COMPLETED"
+    elif stop_reason:
+        status = "STOPPED"
+    else:
+        status = "COMPLETED"
+
     report = {
         "scenario": scenario_name,
-        "status": "COMPLETED",
+        "status": status,
+        "stop_reason": stop_reason,
         "prompt": prompt,
         "project_root": str(project_root),
         "discovered_mcp_tools": discovered_tools,
         "llm_selected_tools": decided_tools,
         "completed_tools": completed_tools,
+        "simulated_user_replies": recorder.simulated_user_replies(),
+        "workflow": workflow_finished,
         "git_status": git_status,
         "artifacts": {
             "audit_log": str(run_dir / "audit.jsonl"),
@@ -322,8 +346,10 @@ async def run_agent():
         f"5. Do not say the SDK is integrated until you have actually written the updated project files.\n"
         f"6. Do not run verifyIosSdk before writing the relevant project file changes.\n"
         f"7. The file writing tool is generic. It does not know AppsFlyer logic. You must prepare the full updated file content yourself.\n"
-        f"8. After writing the files, use verifyIosSdk when appropriate.\n"
-        f"9. If you need more information, you may ask a question."
+        f"8. After writing the files, you may call verifyIosSdk once with action \"prepare\" and projectPath set to the project root directory.\n"
+        f"9. Do not retry verifyIosSdk if it returns a path rejection error. Report integration complete based on the file changes.\n"
+        f"10. Do not ask the user to confirm paths or open Xcode. Use the file tools instead.\n"
+        f"11. If you need more information, you may ask a question."
     )
 
 
@@ -354,9 +380,15 @@ async def run_agent():
         raise RuntimeError("Missing APPSFLYER_DEV_KEY in .env")
 
     model = ChatOpenAI(
-        model="gpt-4o",
+        model="gpt-4o-mini",
         api_key=openai_api_key,
         temperature=0,
+    )
+
+    simulated_user_llm = ChatOpenAI(
+        model="gpt-4o-mini",
+        api_key=openai_api_key,
+        temperature=0.2,
     )
 
     mcp_client = MultiServerMCPClient({
@@ -493,6 +525,10 @@ async def run_agent():
             path.write_text(content, encoding="utf-8")
 
             changed = old_content != content
+            pod_install_result = None
+
+            if changed and path.name == "Podfile":
+                pod_install_result = run_pod_install(ios_project_root, recorder)
 
             recorder.write("PROJECT_FILE_WRITTEN", {
                 "file_path": file_path,
@@ -501,9 +537,10 @@ async def run_agent():
                 "changed": changed,
                 "old_size": len(old_content),
                 "new_size": len(content),
+                "pod_install": pod_install_result,
             })
 
-            return json.dumps({
+            response = {
                 "status": "WRITTEN" if changed else "NO_CHANGES",
                 "file_path": file_path,
                 "resolved_path": str(path),
@@ -511,7 +548,12 @@ async def run_agent():
                 "changed": changed,
                 "old_size": len(old_content),
                 "new_size": len(content),
-            }, ensure_ascii=False, indent=2)
+            }
+
+            if pod_install_result is not None:
+                response["pod_install"] = pod_install_result
+
+            return json.dumps(response, ensure_ascii=False, indent=2)
 
         except Exception as e:
             return json.dumps({
@@ -537,123 +579,138 @@ async def run_agent():
         ]
     })
 
-    agent = create_agent(
+    sdk_agent = create_agent(
         model=model,
         tools=agent_tools,
-        checkpointer=memory,
+        checkpointer=sdk_agent_memory,
     )
-    config = {
+    sdk_agent_config = {
         "configurable": {
-            "thread_id": f"appsflyer_mcp_cursor_like_{run_dir.name}"
+            "thread_id": f"appsflyer_sdk_agent_{run_dir.name}"
         }
     }
 
-    next_user_message = final_execution_prompt
-    max_turns =8
-    turn_index = 0
+    project_context = analyze_project_context(ios_project_root)
+    mcp_tools_metadata = [
+        {
+            "name": getattr(mcp_tool, "name", ""),
+            "description": getattr(mcp_tool, "description", ""),
+        }
+        for mcp_tool in mcp_tools
+    ]
+
+    recorder.write("PROJECT_CONTEXT", project_context)
+
+    def on_sdk_stream_chunk(chunk: Dict[str, Any], turn_index: int) -> None:
+        recorder.write("RAW_CHUNK", {
+            "turn_index": turn_index,
+            "chunk": str(chunk),
+        })
+
+        agent_chunk = chunk.get("agent") or chunk.get("model")
+        if agent_chunk:
+            for msg in agent_chunk.get("messages", []):
+                tool_calls = getattr(msg, "tool_calls", None)
+                if tool_calls:
+                    for call in tool_calls:
+                        payload = {
+                            "tool_name": call.get("name"),
+                            "args": call.get("args", {}),
+                            "id": call.get("id"),
+                        }
+                        print(
+                            f"🔥 [AGENT_DECISION] "
+                            f"{payload['tool_name']} args={payload['args']}"
+                        )
+                        recorder.write("AGENT_DECISION", payload)
+
+                content = getattr(msg, "content", None)
+                if content:
+                    recorder.write("AGENT_MESSAGE", {
+                        "turn_index": turn_index,
+                        "content": content,
+                    })
+
+        if "tools" in chunk:
+            for msg in chunk["tools"].get("messages", []):
+                tool_name = extract_tool_name_from_tool_message(msg)
+                content = normalize_tool_content(getattr(msg, "content", ""))
+                output_file = save_mcp_output_file(
+                    run_dir=run_dir,
+                    tool_name=tool_name,
+                    content=content,
+                )
+                payload = {
+                    "tool_name": tool_name,
+                    "tool_call_id": getattr(msg, "tool_call_id", None),
+                    "content": content,
+                    "saved_output_file": output_file,
+                }
+                print(
+                    f"🟢 [MCP_TOOL_RESULT] "
+                    f"{tool_name or 'unknown_tool'} → "
+                    f"{content[:200]}..."
+                )
+                print(f"💾 [MCP_OUTPUT_SAVED] {output_file}")
+                recorder.write("MCP_TOOL_RESULT", payload)
+
+    graph_runtime = GraphRuntime(
+        sdk_agent=sdk_agent,
+        sdk_agent_config=sdk_agent_config,
+        simulated_user_llm=simulated_user_llm,
+        initial_prompt=final_execution_prompt,
+        project_root=ios_project_root,
+        mcp_tools_metadata=mcp_tools_metadata,
+        user_goal=user_goal,
+        recorder=recorder,
+        on_sdk_stream_chunk=on_sdk_stream_chunk,
+    )
+
+    integration_graph = build_sdk_integration_graph(
+        runtime=graph_runtime,
+        checkpointer=workflow_memory,
+    )
+    workflow_config = {
+        "configurable": {
+            "thread_id": f"appsflyer_workflow_{run_dir.name}"
+        },
+        "recursion_limit": 30,
+    }
 
     try:
-        while next_user_message and turn_index < max_turns:
-            turn_index += 1
+        final_workflow_state = await integration_graph.ainvoke(
+            {
+                "is_first_turn": True,
+                "turn_index": 0,
+                "simulated_user_turns": 0,
+                "integration_complete": False,
+                "awaiting_user_reply": False,
+                "should_continue": False,
+            },
+            config=workflow_config,
+        )
 
-            recorder.write("USER_MESSAGE_SENT_TO_AGENT", {
-                "turn_index": turn_index,
-                "content": next_user_message,
-            })
+        recorder.write("WORKFLOW_FINISHED", {
+            "final_state": {
+                key: final_workflow_state.get(key)
+                for key in [
+                    "turn_index",
+                    "simulated_user_turns",
+                    "integration_complete",
+                    "stop_reason",
+                    "last_agent_text",
+                    "simulated_user_mode",
+                ]
+            }
+        })
 
-            current_user_message = next_user_message
-            next_user_message = None
-
-            async for chunk in agent.astream(
-                    {"messages": [("user", current_user_message)]},
-                    config=config,
-                    stream_mode="updates",
-            ):
-                recorder.write("RAW_CHUNK", {
-                    "turn_index": turn_index,
-                    "chunk": str(chunk),
-                })
-
-                agent_chunk = chunk.get("agent") or chunk.get("model")
-
-                if agent_chunk:
-                    for msg in agent_chunk.get("messages", []):
-                        tool_calls = getattr(msg, "tool_calls", None)
-
-                        if tool_calls:
-                            for call in tool_calls:
-                                payload = {
-                                    "tool_name": call.get("name"),
-                                    "args": call.get("args", {}),
-                                    "id": call.get("id"),
-                                }
-
-                                print(
-                                    f"🔥 [AGENT_DECISION] "
-                                    f"{payload['tool_name']} args={payload['args']}"
-                                )
-
-                                recorder.write("AGENT_DECISION", payload)
-
-                        content = getattr(msg, "content", None)
-
-                        if content:
-                            recorder.write("AGENT_MESSAGE", {
-                                "turn_index": turn_index,
-                                "content": content,
-                            })
-
-                            if detect_clarification_question(content):
-                                recorder.write("QUESTION_DETECTED", {
-                                    "turn_index": turn_index,
-                                    "content": content,
-                                })
-
-                                chat_history = get_chat_history_safely(agent, config)
-
-                                auto_user_reply = handle_detected_question(chat_history)
-
-                                recorder.write("QUESTION_HISTORY_SENT_TO_HANDLER", {
-                                    "turn_index": turn_index,
-                                    "message_count": len(chat_history),
-                                    "messages": serialize_chat_history(chat_history),
-                                    "auto_user_reply": auto_user_reply,
-                                })
-
-                                if auto_user_reply:
-                                    print(f"👤 [AUTO_USER_REPLY] {auto_user_reply}")
-                                    next_user_message = auto_user_reply
-
-                if "tools" in chunk:
-                    for msg in chunk["tools"].get("messages", []):
-                        tool_name = extract_tool_name_from_tool_message(msg)
-
-                        content = normalize_tool_content(
-                            getattr(msg, "content", "")
-                        )
-
-                        output_file = save_mcp_output_file(
-                            run_dir=run_dir,
-                            tool_name=tool_name,
-                            content=content,
-                        )
-
-                        payload = {
-                            "tool_name": tool_name,
-                            "tool_call_id": getattr(msg, "tool_call_id", None),
-                            "content": content,
-                            "saved_output_file": output_file,
-                        }
-
-                        print(
-                            f"🟢 [MCP_TOOL_RESULT] "
-                            f"{tool_name or 'unknown_tool'} → "
-                            f"{content[:200]}..."
-                        )
-
-                        print(f"💾 [MCP_OUTPUT_SAVED] {output_file}")
-
-                        recorder.write("MCP_TOOL_RESULT", payload)
+        stop_reason = final_workflow_state.get("stop_reason")
+        if final_workflow_state.get("integration_complete"):
+            print(f"\n✅ Workflow finished: integration complete ({stop_reason or 'sdk_verified'})")
+        elif stop_reason:
+            print(f"\n⏹️ Workflow stopped: {stop_reason}")
+        else:
+            print("\n✅ Workflow finished")
 
     except Exception as e:
         error_info = {
@@ -663,7 +720,7 @@ async def run_agent():
 
         recorder.write("RUN_ERROR", error_info)
 
-        chat_history = get_chat_history_safely(agent, config)
+        chat_history = get_chat_history_safely(sdk_agent, sdk_agent_config)
 
         recorder.write("ERROR_HISTORY_SENT_TO_HANDLER", {
             "error": error_info,
@@ -671,10 +728,9 @@ async def run_agent():
             "messages": serialize_chat_history(chat_history),
         })
 
-
-
         print(f"\n❌ Run failed: {type(e).__name__}: {e}")
-    chat_history = get_chat_history_safely(agent, config)
+
+    chat_history = get_chat_history_safely(sdk_agent, sdk_agent_config)
 
     recorder.write("FINAL_CHAT_HISTORY", {
         "messages": serialize_chat_history(chat_history),

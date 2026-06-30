@@ -1,0 +1,78 @@
+{
+  "scenario": "ios-sdk-integration",
+  "status": "COMPLETED",
+  "prompt": "\"Provide step-by-step instructions to integrate AppsFlyer's SDK into my app using their Media Cost Platform (MCP), including necessary code snippets and configuration details.\"\n\nProject path:\n/Users/user10/Downloads/integration3/ios_update_demo/runs/run_14/sandbox_env/ncp10/swift/basic_app\n\nYou are connected directly to the AppsFlyer MCP tools, and you also have generic file tools similar to an IDE.\n\nImportant rules:\n1. Use AppsFlyer MCP tools for AppsFlyer-specific guidance.\n2. AppsFlyer MCP integrateSdk may return instructions and code, but it does not mean the project files were edited.\n3. After integrateSdk returns instructions, you must inspect the project files with list_project_files and read_project_file.\n4. You must apply the needed changes yourself using write_to_project_file.\n5. Do not say the SDK is integrated until you have actually written the updated project files.\n6. Do not run verifyIosSdk before writing the relevant project file changes.\n7. The file writing tool is generic. It does not know AppsFlyer logic. You must prepare the full updated file content yourself.\n8. After writing the files, use verifyIosSdk when appropriate.\n9. If you need more information, you may ask a question.",
+  "project_root": "/Users/user10/Downloads/integration3/ios_update_demo/runs/run_14/sandbox_env/ncp10/swift/basic_app",
+  "discovered_mcp_tools": [
+    "integrateSdk",
+    "verifySdk",
+    "verifyIosSdk",
+    "fetchLogs",
+    "getConversionLogs",
+    "getInAppLogs",
+    "getLaunchLogs",
+    "getDeepLinkLogs",
+    "getErrors",
+    "getInAppEventsByVertical",
+    "createInAppEvent",
+    "createIosInAppEvent",
+    "verifyInAppEvent",
+    "verifyIosInAppEvent",
+    "createDeepLink",
+    "createIosDeepLink",
+    "verifyDeepLink",
+    "verifyIosDeepLink",
+    "guideDeepLinkTesting",
+    "getVersion",
+    "getTopInAppEvents"
+  ],
+  "llm_selected_tools": [
+    "integrateSdk",
+    "list_project_files",
+    "read_project_file",
+    "read_project_file",
+    "read_project_file"
+  ],
+  "completed_tools": [
+    "integrateSdk",
+    "list_project_files",
+    "read_project_file",
+    "read_project_file",
+    "read_project_file"
+  ],
+  "simulated_user_replies": [
+    {
+      "simulated_user_turn": 1,
+      "mode": "answer_question",
+      "reply": "Integrate the AppsFlyer SDK for iOS.",
+      "used_project_context": true,
+      "used_chat_history": true,
+      "used_mcp_tools": true,
+      "chat_history_message_count": 2
+    },
+    {
+      "simulated_user_turn": 2,
+      "mode": "answer_question",
+      "reply": "1. Yes, I want to support Scene Delegate.\n2. Yes, I want to use a response listener.\n3. Yes, include ATT setup steps.\n4. Yes, include customerUserID setup steps.",
+      "used_project_context": true,
+      "used_chat_history": true,
+      "used_mcp_tools": true,
+      "chat_history_message_count": 4
+    }
+  ],
+  "workflow": null,
+  "git_status": {
+    "command": [
+      "git",
+      "status",
+      "--porcelain"
+    ],
+    "exit_code": 0,
+    "stdout": " M .DS_Store\n M history_event_handler.py\n M mcp_agent_automation.py\n M promt_automation.py\n?? .env.example\n?? .gitignore\n?? requirements.txt\n?? sdk_integration_graph.py\n?? simulated_user_agent.py\n",
+    "stderr": ""
+  },
+  "artifacts": {
+    "audit_log": "runs/run_14/audit.jsonl",
+    "report": "runs/run_14/report.json"
+  }
+}
